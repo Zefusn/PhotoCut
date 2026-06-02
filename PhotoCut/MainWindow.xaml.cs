@@ -32,6 +32,9 @@ public sealed partial class MainWindow : Window
     private TextBlock _emptyMessage = null!;
     private ComboBox _formatFilter = null!;
     private ComboBox _dateFilterBox = null!;
+    private StackPanel _customDatePanel = null!;
+    private DatePicker _customDateStart = null!;
+    private DatePicker _customDateEnd = null!;
     private Image _previewImage = null!;
     private TextBlock _previewPlaceholder = null!;
     private StackPanel _previewInfoBar = null!;
@@ -100,9 +103,7 @@ public sealed partial class MainWindow : Window
         _selectedCountText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(ColorHelper.FromArgb(255, 0, 120, 215)) };
         toolbar.Children.Add(_selectedCountText);
 
-        _deleteButton = new Button { Content = "🗑 删除选中", Foreground = new SolidColorBrush(Colors.White), Background = new SolidColorBrush(ColorHelper.FromArgb(255, 220, 53, 69)), Visibility = Visibility.Collapsed, Margin = new Thickness(16, 0, 0, 0) };
-        _deleteButton.Click += Delete_Click;
-        toolbar.Children.Add(_deleteButton);
+        _deleteButton = new Button { Content = "🗑 删除选中", Foreground = new SolidColorBrush(Colors.White), Background = new SolidColorBrush(ColorHelper.FromArgb(255, 220, 53, 69)), Visibility = Visibility.Collapsed };
 
         toolbarBg.Child = toolbar;
         Grid.SetRow(toolbarBg, 0);
@@ -133,7 +134,7 @@ public sealed partial class MainWindow : Window
         _localBannerText = new TextBlock { Foreground = new SolidColorBrush(Colors.White), VerticalAlignment = VerticalAlignment.Center, Text = "局部筛选模式" };
         Grid.SetColumn(_localBannerText, 0);
         localBannerGrid.Children.Add(_localBannerText);
-        _deleteUnretainedBtn = new Button { Content = "🗑 删除未保留项", Foreground = new SolidColorBrush(Colors.White), Background = new SolidColorBrush(ColorHelper.FromArgb(255, 220, 53, 69)), Padding = new Thickness(10, 4, 10, 4), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) };
+        _deleteUnretainedBtn = new Button { Content = "🗑 删除未勾选项", Foreground = new SolidColorBrush(Colors.White), Background = new SolidColorBrush(ColorHelper.FromArgb(255, 220, 53, 69)), Padding = new Thickness(10, 4, 10, 4), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) };
         _deleteUnretainedBtn.Click += DeleteUnretained_Click;
         Grid.SetColumn(_deleteUnretainedBtn, 1);
         localBannerGrid.Children.Add(_deleteUnretainedBtn);
@@ -173,12 +174,29 @@ public sealed partial class MainWindow : Window
         _dateFilterBox.Items.Add(new ComboBoxItem { Content = "昨天" });
         _dateFilterBox.Items.Add(new ComboBoxItem { Content = "最近7天" });
         _dateFilterBox.Items.Add(new ComboBoxItem { Content = "最近30天" });
+        _dateFilterBox.Items.Add(new ComboBoxItem { Content = "自定义" });
         _dateFilterBox.SelectionChanged += DateFilter_Changed;
         var dtLabel = new StackPanel { Spacing = 2 };
         dtLabel.Children.Add(new TextBlock { Text = "日期", FontSize = 10, Foreground = new SolidColorBrush(ColorHelper.FromArgb(150, 0, 0, 0)) });
         dtLabel.Children.Add(_dateFilterBox);
         filterRow1.Children.Add(dtLabel);
         filterBar.Children.Add(filterRow1);
+
+        // 自定义日期范围
+        _customDatePanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Visibility = Visibility.Collapsed };
+        _customDateStart = new DatePicker { Date = DateTimeOffset.Now.AddDays(-7), MinWidth = 130 };
+        _customDateEnd = new DatePicker { Date = DateTimeOffset.Now, MinWidth = 130 };
+        _customDateStart.DateChanged += CustomDate_Changed;
+        _customDateEnd.DateChanged += CustomDate_Changed;
+        var startLabel = new StackPanel { Spacing = 2 };
+        startLabel.Children.Add(new TextBlock { Text = "开始", FontSize = 10, Foreground = new SolidColorBrush(ColorHelper.FromArgb(150, 0, 0, 0)) });
+        startLabel.Children.Add(_customDateStart);
+        _customDatePanel.Children.Add(startLabel);
+        var endLabel = new StackPanel { Spacing = 2 };
+        endLabel.Children.Add(new TextBlock { Text = "结束", FontSize = 10, Foreground = new SolidColorBrush(ColorHelper.FromArgb(150, 0, 0, 0)) });
+        endLabel.Children.Add(_customDateEnd);
+        _customDatePanel.Children.Add(endLabel);
+        filterBar.Children.Add(_customDatePanel);
 
         // 第二行：操作按钮
         var filterRow2 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
@@ -191,6 +209,8 @@ public sealed partial class MainWindow : Window
         _enterLocalBtn = new Button { Content = "🔍 框选筛选", Padding = new Thickness(8, 3, 8, 3), FontSize = 12, Visibility = Visibility.Collapsed };
         _enterLocalBtn.Click += EnterLocal_Click;
         filterRow2.Children.Add(_enterLocalBtn);
+        _deleteButton.Click += Delete_Click;
+        filterRow2.Children.Add(_deleteButton);
         filterBar.Children.Add(filterRow2);
 
         filterBg.Child = filterBar;
@@ -491,6 +511,7 @@ public sealed partial class MainWindow : Window
         _enterLocalBtn.Visibility = Visibility.Collapsed;
         _formatFilter.IsEnabled = false;
         _dateFilterBox.IsEnabled = false;
+        _customDatePanel.Visibility = Visibility.Collapsed;
         UpdateUI();
     }
 
@@ -502,6 +523,7 @@ public sealed partial class MainWindow : Window
         _enterLocalBtn.Visibility = Visibility.Collapsed;
         _formatFilter.IsEnabled = true;
         _dateFilterBox.IsEnabled = true;
+        _customDatePanel.Visibility = _dateFilterBox.SelectedIndex == 5 ? Visibility.Visible : Visibility.Collapsed;
         UpdateUI();
         _ = LoadAllThumbnailsAsync();
     }
@@ -646,8 +668,22 @@ public sealed partial class MainWindow : Window
         _viewModel.SelectedDateFilter = _dateFilterBox.SelectedIndex switch
         {
             0 => Models.DateFilter.All, 1 => Models.DateFilter.Today, 2 => Models.DateFilter.Yesterday,
-            3 => Models.DateFilter.Last7Days, 4 => Models.DateFilter.Last30Days, _ => Models.DateFilter.All
+            3 => Models.DateFilter.Last7Days, 4 => Models.DateFilter.Last30Days, 5 => Models.DateFilter.Custom,
+            _ => Models.DateFilter.All
         };
+        _customDatePanel.Visibility = _dateFilterBox.SelectedIndex == 5 ? Visibility.Visible : Visibility.Collapsed;
+        if (_dateFilterBox.SelectedIndex == 5)
+        {
+            _viewModel.CustomDateStart = _customDateStart.Date;
+            _viewModel.CustomDateEnd = _customDateEnd.Date;
+        }
+        _viewModel.ApplyFilters(); UpdateUI(); _ = LoadAllThumbnailsAsync();
+    }
+
+    private void CustomDate_Changed(object? sender, DatePickerValueChangedEventArgs e)
+    {
+        _viewModel.CustomDateStart = _customDateStart.Date;
+        _viewModel.CustomDateEnd = _customDateEnd.Date;
         _viewModel.ApplyFilters(); UpdateUI(); _ = LoadAllThumbnailsAsync();
     }
 
