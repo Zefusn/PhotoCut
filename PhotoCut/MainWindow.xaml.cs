@@ -995,7 +995,7 @@ public sealed partial class MainWindow : Window
 
         if (_hasBoxSelection)
         {
-            _enterLocalBtn.Content = $"🔍 进入局部筛选 ({_lastAreaSelected.Count})";
+            AppTheme.SetButtonText(_enterLocalBtn, $"🔍 进入局部筛选 ({_lastAreaSelected.Count})");
             _enterLocalBtn.Visibility = Visibility.Visible;
         }
         else
@@ -1288,7 +1288,7 @@ public sealed partial class MainWindow : Window
             _totalCountText.Text = $"共 {_viewModel.TotalCount} 张";
 
         _selectedCountText.Text = _viewModel.SelectedCount > 0 ? $"已选 {_viewModel.SelectedCount} 张" : string.Empty;
-        _deleteButton.Content = _viewModel.SelectedCount > 0 ? $"删除选中 {_viewModel.SelectedCount}" : "删除选中";
+        AppTheme.SetButtonText(_deleteButton, _viewModel.SelectedCount > 0 ? $"删除选中 {_viewModel.SelectedCount}" : "删除选中");
         _deleteButton.Visibility = _viewModel.SelectedCount > 0 && !_viewModel.IsInLocalView ? Visibility.Visible : Visibility.Collapsed;
         _loadingRing.IsActive = _viewModel.IsLoading;
         _emptyMessage.Visibility = _viewModel.Photos.Count == 0 && !_viewModel.IsLoading ? Visibility.Visible : Visibility.Collapsed;
@@ -1572,17 +1572,17 @@ public sealed partial class MainWindow : Window
 
         if (on)
         {
-            _boxSelectToggleBtn.Content = "✓ 框选中";
             _boxSelectToggleBtn.Background = AppTheme.AccentBrush;
             _boxSelectToggleBtn.Foreground = AppTheme.WhiteBrush;
+            AppTheme.SetButtonText(_boxSelectToggleBtn, "✓ 框选中");
             _selectionLayer.Visibility = Visibility.Visible;
             _scrollViewer ??= FindScrollViewer(_photoGridView);
         }
         else
         {
-            _boxSelectToggleBtn.Content = "框选";
             _boxSelectToggleBtn.Background = AppTheme.ControlFillBrush;
             _boxSelectToggleBtn.Foreground = AppTheme.LabelBrush;
+            AppTheme.SetButtonText(_boxSelectToggleBtn, "框选");
             _selectionLayer.Visibility = Visibility.Collapsed;
             _isDragging = false;
             StopAutoScroll();
@@ -1807,13 +1807,9 @@ public sealed partial class MainWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        label = new TextBlock
-        {
-            Text = text,
-            FontSize = 12,
-            Foreground = AppTheme.LabelBrush,
-            VerticalAlignment = VerticalAlignment.Center
-        };
+        // 按钮内的文字同样走统一的雅黑加粗 Label（行高钉成字号，竖直才居中）
+        label = AppTheme.Label(text, 12, AppTheme.LabelBrush);
+        label.HorizontalAlignment = HorizontalAlignment.Left;
         grid.Children.Add(label);
 
         var chevron = new FontIcon

@@ -31,6 +31,35 @@ internal static class AppTheme
     public static readonly SolidColorBrush PreviewBgBrush = new(ColorHelper.FromArgb(255, 12, 12, 14));        // 预览区近黑
     public static readonly SolidColorBrush ThumbPlaceholderBrush = new(ColorHelper.FromArgb(255, 242, 242, 247));
 
+    // ---- 字体：按钮文字统一雅黑加粗 ----
+    /// <summary>按钮文字字体（微软雅黑）</summary>
+    public static readonly FontFamily ButtonFontFamily = new("Microsoft YaHei");
+
+    /// <summary>
+    /// 按钮文字统一用「雅黑 + Bold」。
+    /// 注意：内容必须自己塞 TextBlock（见 <see cref="Label"/>），
+    /// 直接给 Button.Content 赋字符串会走隐式 TextBlock，既改不了字重也控制不了行高。
+    /// </summary>
+    public static TextBlock Label(string text, double fontSize, Brush foreground)
+    {
+        return new TextBlock
+        {
+            Text = text,
+            FontFamily = ButtonFontFamily,
+            FontWeight = FontWeights.Bold,
+            FontSize = fontSize,
+            Foreground = foreground,
+            // 关键：把行高钉成字号。
+            // 默认行高是字体的 ascent+descent（雅黑约 1.4em），ContentPresenter 按这个
+            // 「行盒」居中，而中文字形只占上方约 0.92em，结果文字看起来整体偏下。
+            // 行高 = 字号时上下留白对称，视觉才真正居中。
+            LineHeight = fontSize,
+            LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+    }
+
     // ---- 控件尺寸：全站统一，避免出现「同一行里高度/圆角各不相同」的拼接感 ----
     /// <summary>标准控件高度（与「格式」分段控件、DatePicker 对齐）</summary>
     public const double ControlHeight = 34;
@@ -110,11 +139,14 @@ internal static class AppTheme
     /// </summary>
     private static Button FieldButton(string text, Brush background, Brush foreground, bool small)
     {
+        var fontSize = small ? 12d : 13d;
         var btn = new Button
         {
-            Content = text,
-            FontSize = small ? 12 : 13,
-            FontWeight = FontWeights.SemiBold,
+            // 内容用自建 TextBlock：这样才能吃到雅黑加粗 + 固定行高
+            Content = Label(text, fontSize, foreground),
+            FontFamily = ButtonFontFamily,
+            FontSize = fontSize,
+            FontWeight = FontWeights.Bold,
             Padding = small ? new Thickness(11, 0, 11, 0) : new Thickness(14, 0, 14, 0),
             Height = small ? SmallHeight : ControlHeight,
             CornerRadius = new CornerRadius(small ? SmallRadius : ControlRadius),
@@ -129,6 +161,15 @@ internal static class AppTheme
             Template = ButtonTemplate
         };
         return btn;
+    }
+
+    /// <summary>
+    /// 换掉已有按钮的文字：保持工厂给的字重/行高（直接赋字符串会退回默认字体）。
+    /// 用于「全选/取消」这种文案会变的按钮。
+    /// </summary>
+    public static void SetButtonText(Button button, string text)
+    {
+        button.Content = Label(text, button.FontSize, button.Foreground);
     }
 
     /// <summary>白色圆角卡片</summary>
@@ -210,6 +251,7 @@ internal sealed class SegmentedControl : Grid
 {
     private readonly Border _thumb;
     private readonly List<Button> _buttons = new();
+    private readonly List<TextBlock> _labels = new();
     private int _selectedIndex;
     private bool _suppress;
 
@@ -238,10 +280,14 @@ internal sealed class SegmentedControl : Grid
         for (int i = 0; i < items.Count; i++)
         {
             var idx = i;
+            // 文字用统一的雅黑加粗 Label（行高钉成字号，竖直方向才真居中）
+            var label = AppTheme.Label(items[i], 13, AppTheme.SecondaryLabelBrush);
             var btn = new Button
             {
-                Content = items[i],
+                Content = label,
+                FontFamily = AppTheme.ButtonFontFamily,
                 FontSize = 13,
+                FontWeight = FontWeights.Bold,
                 Padding = new Thickness(0),
                 Margin = new Thickness(0),
                 MinWidth = 0,
@@ -258,6 +304,7 @@ internal sealed class SegmentedControl : Grid
             };
             btn.Click += (_, _) => SetIndex(idx, raise: true);
             _buttons.Add(btn);
+            _labels.Add(label);
             Grid.SetColumn(btn, i);
             inner.Children.Add(btn);
         }
@@ -305,9 +352,8 @@ internal sealed class SegmentedControl : Grid
             Grid.SetColumn(_thumb, _selectedIndex);
             for (int i = 0; i < _buttons.Count; i++)
             {
-                var on = i == _selectedIndex;
-                _buttons[i].Foreground = on ? AppTheme.LabelBrush : AppTheme.SecondaryLabelBrush;
-                _buttons[i].FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
+                // 全部雅黑加粗，选中/未选中只靠颜色区分，字重不再跳变
+                _labels[i].Foreground = i == _selectedIndex ? AppTheme.LabelBrush : AppTheme.SecondaryLabelBrush;
             }
         }
         finally { _suppress = false; }

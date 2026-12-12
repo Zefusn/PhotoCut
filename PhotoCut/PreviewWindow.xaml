@@ -22,7 +22,13 @@
                     Background="#CC000000"
                     Spacing="16">
             <TextBlock x:Name="FileNameText" Foreground="White" VerticalAlignment="Center"/>
-            <Button Content="打开文件位置" Click="OpenFileLocation_Click"/>
+            <Button Click="OpenFileLocation_Click"
+                    FontFamily="Microsoft YaHei" FontWeight="Bold" FontSize="13"
+                    Height="34" CornerRadius="10" Padding="14,0" VerticalContentAlignment="Center">
+                <TextBlock Text="打开文件位置" FontFamily="Microsoft YaHei" FontWeight="Bold"
+                           FontSize="13" LineHeight="13" LineStackingStrategy="BlockLineHeight"
+                           VerticalAlignment="Center"/>
+            </Button>
         </StackPanel>
     </Grid>
 </Window>
