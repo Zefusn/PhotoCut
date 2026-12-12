@@ -48,6 +48,15 @@ public class ImageService
 
     public async Task<SoftwareBitmapSource?> LoadFullImageAsync(string filePath, bool isArw)
     {
+        var (source, _, _) = await LoadFullImageWithSizeAsync(filePath, isArw);
+        return source;
+    }
+
+    /// <summary>
+    /// 加载大图并返回解码后的像素尺寸（预览的拖拽边界判断需要用到）
+    /// </summary>
+    public async Task<(SoftwareBitmapSource? Source, int Width, int Height)> LoadFullImageWithSizeAsync(string filePath, bool isArw)
+    {
         try
         {
             SoftwareBitmap? bitmap;
@@ -61,16 +70,19 @@ public class ImageService
                 bitmap = await DecodeJpgBitmapAsync(filePath, 4000);
             }
 
-            if (bitmap == null) return null;
+            if (bitmap == null) return (null, 0, 0);
+
+            var width = bitmap.PixelWidth;
+            var height = bitmap.PixelHeight;
 
             var source = new SoftwareBitmapSource();
             await source.SetBitmapAsync(bitmap);
-            return source;
+            return (source, width, height);
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"Full image load error for {filePath}: {ex.Message}");
-            return null;
+            return (null, 0, 0);
         }
     }
 
@@ -119,19 +131,28 @@ public class ImageService
                 InterpolationMode = BitmapInterpolationMode.Linear
             };
 
+            // 必须应用 EXIF 方向，否则竖拍照片（存成横向 + Orientation=6/8）会躺倒。
             var pixelData = await decoder.GetPixelDataAsync(
                 BitmapPixelFormat.Bgra8,
                 BitmapAlphaMode.Premultiplied,
                 transform,
-                ExifOrientationMode.IgnoreExifOrientation,
+                ExifOrientationMode.RespectExifOrientation,
                 ColorManagementMode.ColorManageToSRgb);
 
             var pixels = pixelData.DetachPixelData();
 
+            // 注意：ScaledWidth/ScaledHeight 作用在「旋转前」的坐标系上，而返回的像素是
+            // 「旋转后」的。所以带 90°/270° 旋转的方向（5~8）要用互换后的宽高建 bitmap，
+            // 否则宽高比会被拉变形。
+            var rotated = decoder.OrientedPixelWidth != decoder.PixelWidth
+                       || decoder.OrientedPixelHeight != decoder.PixelHeight;
+            var outWidth = rotated ? targetHeight : targetWidth;
+            var outHeight = rotated ? targetWidth : targetHeight;
+
             var softwareBitmap = new SoftwareBitmap(
                 BitmapPixelFormat.Bgra8,
-                targetWidth,
-                targetHeight,
+                outWidth,
+                outHeight,
                 BitmapAlphaMode.Premultiplied);
 
             softwareBitmap.CopyFromBuffer(pixels.AsBuffer());

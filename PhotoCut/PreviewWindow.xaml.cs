@@ -22,6 +22,7 @@ public sealed partial class PreviewWindow : Window
         var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
         var appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId);
         appWindow.Resize(new Windows.Graphics.SizeInt32(1000, 800));
+        Services.WindowIcon.Apply(this);
         
         Title = photo.FileName;
 

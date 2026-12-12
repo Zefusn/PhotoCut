@@ -46,3 +46,14 @@ $RECYCLE.BIN/
 
 ## OS-specific
 desktop.ini
+
+## 本地发布输出（体积很大，不入库）
+publish/
+publish-*/
+
+## 本地工具/助手数据（含本机路径等私有信息，不入库）
+.workbuddy/
+.claude/
+
+## 设计源文件（二进制工程格式）
+*.miora

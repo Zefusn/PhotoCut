@@ -27,6 +27,16 @@ public partial class App : Application
         {
             _window = new MainWindow();
             _window.Activate();
+            Services.WindowIcon.Apply(_window);
+
+            // 窗口尺寸在 Activate 之后才最终生效：用 AppWindow 呈现器直接最大化，
+            // 比启动前 ShowWindow(SW_MAXIMIZE) 更可靠（不会被后续布局重置回默认大小）
+            try
+            {
+                if (_window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+                    presenter.Maximize();
+            }
+            catch { }
         }
         catch (Exception ex)
         {
